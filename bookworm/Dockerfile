@@ -1,14 +1,14 @@
 ############################################################
 # Dockerfile that contains SteamCMD
 ############################################################
-FROM debian:trixie-slim as build_stage
+FROM debian:trixie-slim AS build_stage
 
 LABEL maintainer="brandon@brandonsturgeon.com"
 ARG PUID=1000
 
-ENV USER steam
-ENV HOMEDIR "/home/${USER}"
-ENV STEAMCMDDIR "${HOMEDIR}/steamcmd"
+ENV USER=steam
+ENV HOMEDIR="/home/${USER}"
+ENV STEAMCMDDIR="${HOMEDIR}/steamcmd"
 
 RUN set -x \
 	# Install, update & upgrade packages
@@ -23,7 +23,7 @@ RUN set -x \
 	&& sed -i -e 's/# en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen \
 	&& dpkg-reconfigure --frontend=noninteractive locales \
 	# Create unprivileged user
-	&& useradd -u "${PUID}" -m "${USER}" \
+	&& useradd --no-log-init -u "${PUID}" -m "${USER}" \
 	# Download SteamCMD, execute as user
 	&& su "${USER}" -c \
 		"mkdir -p \"${STEAMCMDDIR}\" \
