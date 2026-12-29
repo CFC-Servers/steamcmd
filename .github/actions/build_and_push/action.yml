@@ -38,18 +38,59 @@ runs:
 
     - name: Make slim image
       shell: bash
+      env:
+        FULL: ghcr.io/cfc-servers/steamcmd:${{ inputs.tag_name }}
+        SLIM: ghcr.io/cfc-servers/steamcmd-slim:${{ inputs.tag_name }}
+        SLIM_SOURCE: steamcmd-slim-source
       run: |
-        version=${{ inputs.tag_name }}
+        docker build --target=slim-source --tag "$SLIM_SOURCE" "$GITHUB_WORKSPACE/bookworm"
 
-        $GITHUB_WORKSPACE/docker-slim build \
-          --target ghcr.io/cfc-servers/steamcmd:$version \
+        docker run --rm "$FULL" dpkg-query -L \
+          libc6 libc6-i386 libgcc-s1 lib32gcc-s1 libstdc++6 lib32stdc++6 \
+          | grep -E '^/usr/lib(32|64|/x86_64-linux-gnu)/[^/]+\.so(\.[0-9]+)*$' \
+          > "$RUNNER_TEMP/steamcmd-libraries.txt"
+
+        printf '%s\n' \
+          bash sh env dirname basename uname \
+          cat chmod cp cut date echo find grep gzip head id ln ls mkdir mktemp mv \
+          readlink rm sed sleep sort stat tail tar tee touch tr uniq wc xargs \
+          > "$RUNNER_TEMP/steamcmd-tools.txt"
+
+        "$GITHUB_WORKSPACE/docker-slim" build \
+          --target "$SLIM_SOURCE" \
           --http-probe-off \
           --show-clogs --show-blogs \
-          --tag ghcr.io/cfc-servers/steamcmd-slim:$version \
+          --tag "$SLIM" \
           --tag ghcr.io/cfc-servers/steamcmd-slim:steam \
-          --include-path /home/steam/Steam/config/config.vdf \
-          --include-path /home/steam/Steam/appcache/appinfo.vdf \
-          --exec-file $GITHUB_WORKSPACE/bookworm/slim_script.sh
+          --include-path /home/steam \
+          --exclude-pattern '/home/steam/steamcmd/package/*.zip*' \
+          --exclude-pattern '/home/steam/**/logs/*' \
+          --include-path-file "$RUNNER_TEMP/steamcmd-libraries.txt" \
+          --include-path /lib32 \
+          --include-path /lib/ld-linux.so.2 \
+          --include-path /usr/lib/locale/locale-archive \
+          --include-path /etc/group \
+          --include-bin /bin/sh \
+          --include-exe-file "$RUNNER_TEMP/steamcmd-tools.txt" \
+          --cmd '/lib/ld-linux.so.2 --list linux32/steamconsole.so'
+
+    - name: Verify slim image can query app 4020
+      shell: bash
+      env:
+        IMAGE: ghcr.io/cfc-servers/steamcmd-slim:${{ inputs.tag_name }}
+      run: |
+        docker run --rm "$IMAGE" /bin/sh -c 'id && ls && echo ok | grep ok | head -1'
+
+        docker run --rm "$IMAGE" /home/steam/steamcmd/steamcmd.sh \
+          +login anonymous +app_info_request 4020 +login anonymous +app_info_print 4020 +exit \
+          | tee "$RUNNER_TEMP/steamcmd-appinfo.log"
+
+        grep -Eq '^[[:space:]]*"buildid"[[:space:]]+"[0-9]+"[[:space:]]*$' "$RUNNER_TEMP/steamcmd-appinfo.log"
+
+        if grep -Fq 'Downloading update' "$RUNNER_TEMP/steamcmd-appinfo.log"; then
+          echo "::error::The freshly built image downloaded a SteamCMD update."
+          exit 1
+        fi
 
     - name: Add latest tag
       shell: bash

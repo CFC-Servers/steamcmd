@@ -5,11 +5,11 @@ The `steamcmd` images come in two flavors, each designed for a specific use case
 This is the defacto image. If you are unsure about what your needs are, you probably want to use this one. It is designed to be used as the base to build other images off of. This image's default user is `steam`, any command executed in a higher layer `Dockerfile` will therefor be executed as that user.<br/>
 
 ## `steamcmd-slim:latest`
-This is a slimmed down (<100mb) version of the steamcmd image. This is guaranteed to be capable of running any `app_info_print` steamcmd commands, but its full capabilities are still unclear.
-It's unlikely that this can run a game server, but it's worth trying!
+Use this image for `app_info_print` queries, workshop downloads, and server installs. It includes the 32-bit SteamCMD client and common shell tools such as `ls`, `grep`, and `tar`. It omits the 64-bit client files, so use `steamcmd:latest` to host game servers. CI verifies an anonymous query before publishing.
 
 # Automatic Updates
-Every time steamcmd starts up, it attempts to update.
-This adds overhead to every single run. We aim to mitigate this by updating the images automatically, once a week.
+Both images are rebuilt about every five days with the current SteamCMD client.
 
-Ideally, your runs should contain no updates if you're using the `latest` tag of either image. Or, if there are updates, they should be small.
+In `steamcmd`, SteamCMD checks for a newer client at startup. If Valve has released one since the image was built, each fresh container downloads it and restarts until you pull a rebuilt image.
+
+In `steamcmd-slim`, startup updates are disabled by `steam.cfg`. The client version stays fixed until you pull a rebuilt image. If you remove `steam.cfg`, SteamCMD downloads the omitted files again.

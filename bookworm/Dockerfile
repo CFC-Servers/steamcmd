@@ -47,3 +47,8 @@ WORKDIR ${STEAMCMDDIR}
 FROM bookworm-root AS bookworm
 # Switch to user
 USER ${USER}
+
+FROM bookworm AS slim-source
+# stop SteamCMD from re-downloading the removed files at startup
+RUN rm -rf linux64 siteserverui \
+	&& echo "BootStrapperInhibitAll=enable" > steam.cfg
